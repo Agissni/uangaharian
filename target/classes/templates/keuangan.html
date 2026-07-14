@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+	<head>
+	    <meta charset="UTF-8">
+	    <title>Pengeluaran Harian</title>
+
+	    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+	    <link rel="stylesheet" th:href="@{/css/style.css}">
+	    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+	    <style>
+	        /* FITUR BARU: warna kartu Sisa Saldo mengikuti status pengeluaran */
+	        .status-aman    { background-color: #16a34a !important; }
+	        .status-waspada { background-color: #f59e0b !important; }
+	        .status-bahaya  { background-color: #dc2626 !important; }
+	        .status-aman h5, .status-aman h6,
+	        .status-waspada h5, .status-waspada h6,
+	        .status-bahaya h5, .status-bahaya h6 { color: #ffffff !important; }
+
+	        /* Banner Status Budget Cerdas */
+	        .alert-budget {
+	            display: flex;
+	            align-items: flex-start;
+	            gap: 12px;
+	            padding: 14px 18px;
+	            border-radius: 10px;
+	            border-left: 5px solid;
+	            font-family: inherit;
+	        }
+	        .alert-budget-aman    { background: #f0fdf4; border-color: #16a34a; color: #14532d; }
+	        .alert-budget-waspada { background: #fffbeb; border-color: #f59e0b; color: #78350f; }
+	        .alert-budget-bahaya  { background: #fff1f2; border-color: #dc2626; color: #7f1d1d; }
+	        .alert-budget-icon    { font-size: 1.4rem; line-height: 1; padding-top: 2px; }
+	        .alert-budget-body    { flex: 1; }
+	        .alert-budget-body strong { display: block; font-size: 1rem; margin-bottom: 4px; }
+	        .alert-budget-sub     { font-size: 0.875rem; opacity: 0.85; }
+	    </style>
+	</head>
+
+	<body>
+<nav class="navbar navbar-dark bg-primary shadow-sm mb-4">
+    <div class="container">
+        <span class="navbar-brand fw-bold">Pengeluaran Harian</span>
+        <div>
+            <span class="navbar-text text-white me-3" th:text="'User : ' + ${profile.nama}">User</span>
+            <button onclick="confirmLogout()" class="btn btn-outline-light btn-sm">Logout</button>
+			<button class="btn btn-warning btn-sm me-2"
+			        data-bs-toggle="modal"
+			        data-bs-target="#editBudgetModal">
+			    Edit Budget
+			</button>
+        </div>
+    </div>
+</nav>
+
+<div class="container mb-4">
+    <div th:if="${warnPersen80}" class="alert alert-danger" th:text="${warnPersen80}"></div>
+    <div th:if="${warnPersen70}" class="alert alert-warning" th:text="${warnPersen70}"></div>
+
+    <!-- BANNER STATUS BUDGET CERDAS
+         Menampilkan pesan 🟢/🟡/🔴 berdasarkan perhitungan sisa budget vs sisa hari.
+         Hanya muncul kalau statusPesan tidak kosong (budget sudah diset). -->
+    <div th:if="${statusPesan != null and !#strings.isEmpty(statusPesan)}"
+         th:classappend="${statusSaldo == 'bahaya'} ? 'alert-budget-bahaya' :
+                         (${statusSaldo == 'waspada'} ? 'alert-budget-waspada' : 'alert-budget-aman')"
+         class="alert-budget mb-3">
+        <span th:if="${statusSaldo == 'aman'}"    class="alert-budget-icon">🟢</span>
+        <span th:if="${statusSaldo == 'waspada'}" class="alert-budget-icon">🟡</span>
+        <span th:if="${statusSaldo == 'bahaya'}"  class="alert-budget-icon">🔴</span>
+        <div class="alert-budget-body">
+            <strong th:text="${statusPesan}"></strong>
+            <div class="alert-budget-sub" th:text="${statusSubPesan}"></div>
+        </div>
+    </div>
+
+    <div class="card main-card p-4">
+		<p class="text-muted">
+		    Halo <strong th:text="${profile.username}">User</strong>,
+		    mari kita jaga pengeluaranmu tetap terkendali!
+		</p>
+        <div class="row text-center">
+            <div class="col-md-3">
+                <small class="text-muted">Budget Awal</small>
+                <h5 class="fw-bold text-primary" th:text="'Rp ' + ${budgetFormat}"></h5>
+            </div>
+            <div class="col-md-3">
+                <small class="text-muted">Target Hari</small>
+                <h5 class="fw-bold" th:text="${profile.targetHari} + ' Hari'"></h5>
+                <small class="text-muted"
+                       th:if="${profile.tanggalMulai != null and !profile.tanggalMulai.isEmpty()}"
+                       th:text="'Hari ke-' + ${hariTerlewati} + ' (sisa ' + ${sisaHari} + ' hari)'">
+                </small>
+            </div>
+            <div class="col-md-3">
+                <small class="text-muted">Sisa Saldo</small>
+                <h5 class="fw-bold text-danger" th:text="'Rp ' + ${sisaSaldoFormat}"></h5>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="row g-4">
+
+        <div class="col-md-4">
+
+            <div class="card main-card p-4">
+
+                <h5 class="fw-bold mb-3">Tambah Pengeluaran</h5>
+
+                <!-- VALIDASI ALUR KATEGORI:
+                     Form "Tambah Pengeluaran" HANYA tampil kalau user
+                     sudah punya minimal 1 kategori. Kalau belum, tampilkan
+                     pesan + tombol untuk bikin kategori dulu, supaya form
+                     tidak bisa dipakai sama sekali sebelum kategori ada. -->
+                <div th:if="${#lists.isEmpty(daftarKategori)}" class="alert alert-warning">
+                    <strong>Belum ada kategori.</strong><br>
+                    Tambahkan minimal satu kategori terlebih dahulu sebelum
+                    bisa mencatat pengeluaran.
+                    <div class="mt-2">
+                        <button type="button"
+                                class="btn btn-primary btn-sm w-100"
+                                data-bs-toggle="modal"
+                                data-bs-target="#kategoriModal">
+                            + Tambah Kategori Sekarang
+                        </button>
+                    </div>
+                </div>
+
+                <form th:if="${not #lists.isEmpty(daftarKategori)}"
+                      id="formTambahPengeluaran" th:action="@{/keuangan/simpan}" method="POST" th:object="${pengeluaran}">
+
+                    <div class="mb-3">
+                        <label class="form-label">Tanggal</label>
+                        <input type="date"
+                               th:field="*{tanggal}"
+                               class="form-control"
+                               required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Kategori</label>
+
+						<select th:field="*{kategori.id}" class="form-select" required>
+
+						    <option value="">-- Pilih Kategori --</option>
+
+						    <option
+						        th:each="k : ${daftarKategori}"
+						        th:value="${k.id}"
+						        th:text="${k.namaKategori}">
+						    </option>
+
+						</select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Nominal</label>
+                        <input type="number"
+                               th:field="*{nominal}"
+                               class="form-control"
+                               placeholder="50000"
+                               required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Keterangan</label>
+                        <input type="text"
+                               th:field="*{keterangan}"
+                               class="form-control"
+                               required>
+                    </div>
+
+                    <button type="submit"
+                            class="btn btn-primary w-100 fw-bold">
+                        + Tambah Pengeluaran
+                    </button>
+
+                </form>
+
+                <!-- Tombol ini SEKARANG sudah di luar form -->
+                <button
+                        type="button"
+                        class="btn btn-outline-primary w-100 mt-3"
+                        data-bs-toggle="modal"
+                        data-bs-target="#kategoriModal">
+
+                    + Tambah Kategori Baru
+
+                </button>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-8">
+            <div class="row g-3 mb-4">
+                <div class="col-md-4"><div class="card stat-card budget p-3 text-center"><h6>Total Budget</h6><h5 class="fw-bold mt-2" th:text="'Rp ' + ${budgetFormat}"></h5></div></div>
+                <div class="col-md-4"><div class="card stat-card sisa p-3 text-center"
+                         th:classappend="${statusSaldo == 'bahaya'} ? 'status-bahaya' : (${statusSaldo == 'waspada'} ? 'status-waspada' : 'status-aman')">
+                         <h6>Sisa Saldo</h6><h5 class="fw-bold mt-2" th:text="'Rp ' + ${sisaSaldoFormat}"></h5></div></div>
+                <div class="col-md-4"><div class="card stat-card pengeluaran p-3 text-center"><h6>Total Pengeluaran</h6><h5 class="fw-bold mt-2" th:text="'Rp ' + ${pengeluaranFormat}"></h5></div></div>
+            </div>
+
+            <div class="card main-card p-3">
+                <h5 class="fw-bold mb-3">Riwayat Pengeluaran</h5>
+				<form th:action="@{/}" method="get" class="row g-2 mb-3">
+
+				    <div class="col-md-4">
+				        <input type="month"
+				               name="bulan"
+				               class="form-control"
+				               th:value="${bulanDipilih}">
+				    </div>
+
+				    <div class="col-md-2">
+				        <button class="btn btn-primary w-100">
+				            Tampilkan
+				        </button>
+				    </div>
+
+				</form>
+				<div class="mb-3">
+				    <input
+				        type="text"
+				        id="searchInput"
+				        class="form-control"
+				        placeholder="🔍 Cari berdasarkan tanggal, kategori, nominal, atau keterangan...">
+				</div>
+				
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover table-riwayat">
+                        <thead>
+                            <tr><th>No</th><th>Tanggal</th><th>Kategori</th><th>Nominal</th><th>Keterangan</th><th>Aksi</th></tr>
+                        </thead>
+                        <tbody id="tabelPengeluaran">
+							<tr th:each="p, pStat : ${daftarPengeluaran}">
+							    <td th:text="${pStat.count}"></td>
+
+							    <td th:text="${p.tanggal}"></td>
+
+							    <td>
+							        <span class="badge bg-primary"
+							              th:text="${p.kategori.namaKategori}">
+							        </span>
+							    </td>
+
+								<td class="fw-bold text-danger"
+								    th:text="'Rp ' + ${#numbers.formatDecimal(p.nominal,0,'POINT',0,'COMMA')}">
+								</td>
+
+							    <td th:text="${p.keterangan}"></td>
+
+							    <td>
+							        <a th:href="@{'/keuangan/edit/' + ${p.idPengeluaran}}"
+							           class="btn btn-success btn-sm">
+							            Edit
+							        </a>
+
+							        <a th:href="@{'/keuangan/hapus/' + ${p.idPengeluaran}}"
+							           class="btn btn-danger btn-sm">
+							            Hapus
+							        </a>
+							    </td>
+							</tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function confirmLogout() {
+    Swal.fire({
+        title: 'Yakin mau logout?',
+        text: 'Data kamu tetap tersimpan dan bisa diakses lagi setelah login.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#1D4ED8',
+        cancelButtonColor: '#6B7280',
+        confirmButtonText: 'Ya, Logout',
+        cancelButtonText: 'Batal'
+    }).then((result) => {
+        if (result.isConfirmed) {
+            window.location.href = '/logout';
+        }
+    });
+}
+</script>
+
+<script th:if="${pesanTambah != null}">
+Swal.fire({
+    icon: 'success',
+    title: 'Berhasil!',
+    text: '[[${pesanTambah}]]',
+    confirmButtonText: 'OK'
+});
+</script>
+
+<script th:if="${pesanEdit != null}">
+Swal.fire({
+    icon: 'success',
+    title: 'Perubahan Disimpan',
+    text: '[[${pesanEdit}]]',
+    confirmButtonText: 'OK'
+});
+</script>
+
+<script th:if="${pesanHapus != null}">
+Swal.fire({
+    icon: 'success',
+    title: 'Data Dihapus',
+    text: '[[${pesanHapus}]]',
+    confirmButtonText: 'OK'
+});
+</script>
+
+<script th:if="${kategoriBerhasil != null}">
+Swal.fire({
+    icon: 'success',
+    title: 'Berhasil',
+    text: '[[${kategoriBerhasil}]]',
+    confirmButtonColor: '#2563eb'
+});
+</script>
+
+<script th:if="${ingatHariIni != null}">
+Swal.fire({
+    icon: 'info',
+    title: 'Reminder',
+    text: '[[${ingatHariIni}]]',
+    confirmButtonText: 'Siap!',
+    confirmButtonColor: '#2563eb'
+});
+</script>
+
+<script th:if="${pesanBudget != null}">
+Swal.fire({
+    icon: 'success',
+    title: 'Berhasil!',
+    text: '[[${pesanBudget}]]',
+    confirmButtonText: 'OK'
+});
+</script>
+
+<script th:if="${error != null}">
+Swal.fire({
+    icon: 'warning',
+    title: 'Oops!',
+    text: '[[${error}]]',
+    confirmButtonColor: '#2563eb'
+});
+</script>
+
+<!-- Modal Tambah Kategori -->
+<div class="modal fade"
+     id="kategoriModal"
+     tabindex="-1">
+
+    <div class="modal-dialog">
+
+        <div class="modal-content">
+
+            <form
+                th:action="@{/kategori/tambah}"
+                method="post">
+
+                <div class="modal-header">
+
+                    <h5 class="modal-title">
+                        Tambah Kategori Baru
+                    </h5>
+
+                    <button
+                        type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal">
+                    </button>
+
+                </div>
+
+                <div class="modal-body">
+
+                    <label class="form-label">
+                        Nama Kategori
+                    </label>
+
+                    <input
+                        type="text"
+                        name="namaKategori"
+                        class="form-control"
+                        placeholder="Contoh : Kuliah"
+                        required>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button
+                        type="button"
+                        class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+
+                        Batal
+
+                    </button>
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary">
+
+                        Simpan
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+const formTambah = document.getElementById("formTambahPengeluaran");
+
+if (formTambah) {
+    formTambah.addEventListener("submit", function (e) {
+        const kategoriSelect = formTambah.querySelector('[name="kategori.id"]');
+
+        if (!kategoriSelect || !kategoriSelect.value) {
+            e.preventDefault();
+            Swal.fire({
+                icon: "warning",
+                title: "Oops!",
+                text: "Harap pilih kategori terlebih dahulu.",
+                confirmButtonColor: "#2563eb"
+            });
+        }
+    });
+}
+</script>
+
+<script>
+const searchInput = document.getElementById("searchInput");
+
+if (searchInput) {
+
+    searchInput.addEventListener("keyup", function () {
+
+        let keyword = this.value.toLowerCase();
+
+        let rows = document.querySelectorAll("#tabelPengeluaran tr");
+
+        rows.forEach(function(row){
+
+            let isi = row.innerText.toLowerCase();
+
+            if (isi.includes(keyword)) {
+                row.style.display = "";
+            } else {
+                row.style.display = "none";
+            }
+
+        });
+
+    });
+
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<div class="modal fade" id="editBudgetModal" tabindex="-1">
+
+    <div class="modal-dialog">
+
+        <div class="modal-content">
+
+            <form th:action="@{/budget/update}" method="post">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit Budget</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <label class="form-label">Total Budget</label>
+
+                    <input type="number"
+                           name="totalBudget"
+                           class="form-control"
+                           th:value="${profile.totalBudget}"
+                           required>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            data-bs-dismiss="modal">
+                        Batal
+                    </button>
+
+                    <button type="submit"
+                            class="btn btn-primary">
+                        Simpan
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+</body>
+</html>

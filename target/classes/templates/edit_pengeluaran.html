@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Edit Pengeluaran</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+
+<body>
+
+<div class="container mt-5">
+
+    <div class="card main-card p-4 mx-auto" style="max-width:600px;">
+
+        <h3 class="text-center mb-4">
+            Edit Pengeluaran
+        </h3>
+
+        <form th:action="@{/keuangan/update}" method="post" th:object="${pengeluaran}">
+
+            <input type="hidden" th:field="*{idPengeluaran}">
+
+            <div class="mb-3">
+                <label>Tanggal</label>
+
+                <input
+                    type="date"
+                    th:field="*{tanggal}"
+                    class="form-control"
+                    required>
+            </div>
+
+			<div class="mb-3">
+			    <label>Kategori</label>
+
+				<select
+				    th:field="*{kategori.id}"
+				    class="form-select"
+				    required>
+
+				    <option value="">-- Pilih Kategori --</option>
+
+				    <option
+				        th:each="k : ${daftarKategori}"
+				        th:value="${k.id}"
+				        th:text="${k.namaKategori}">
+				    </option>
+
+				</select>
+			</div>
+
+                  
+            <div class="mb-3">
+                <label>Nominal</label>
+
+                <input
+                    type="number"
+                    th:field="*{nominal}"
+                    class="form-control"
+                    required>
+            </div>
+
+            <div class="mb-3">
+                <label>Keterangan</label>
+
+                <input
+                    type="text"
+                    th:field="*{keterangan}"
+                    class="form-control"
+                    required>
+            </div>
+
+            <button
+                class="btn btn-success w-100">
+
+                Simpan Perubahan
+
+            </button>
+
+            <a href="/"
+               class="btn btn-secondary w-100 mt-2">
+
+                Batal
+
+            </a>
+
+        </form>
+
+    </div>
+
+</div>
+
+</body>
+</html>

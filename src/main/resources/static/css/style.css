@@ -1,0 +1,124 @@
+/* =======================
+GLOBAL
+======================= */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #eef2f7;
+    color: #333;
+}
+
+/* =======================
+SETUP PROFILE
+======================= */
+.setup-page {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+}
+
+.setup-card {
+    width: 100%;
+    max-width: 500px;
+    border: none;
+    border-radius: 20px;
+    padding: 25px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+}
+
+.icon-box {
+    width: 80px;
+    height: 80px;
+    margin: auto;
+    border-radius: 50%;
+    background: #eaf2ff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 35px;
+}
+
+/* =======================
+DASHBOARD & NAVBAR
+======================= */
+.page-container {
+    max-width: 1200px;
+    margin: auto;
+}
+
+.navbar {
+    background: linear-gradient(135deg, #2563eb, #4f46e5) !important;
+    padding: 1rem 0 !important;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+}
+
+/* =======================
+CARD & STATISTIK
+======================= */
+.main-card {
+    border: none !important;
+    border-radius: 18px !important;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08) !important;
+    padding: 20px;
+}
+
+.stat-card {
+    border: none !important;
+    border-radius: 18px !important;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08) !important;
+    padding: 20px;
+    color: white;
+}
+
+/* Warna unik untuk statistik */
+.stat-card.budget { background: linear-gradient(45deg, #4f46e5, #7c3aed); }
+.stat-card.sisa { background: linear-gradient(45deg, #059669, #10b981); }
+.stat-card.pengeluaran { background: linear-gradient(45deg, #dc2626, #f87171); }
+
+.stat-card h6 { opacity: 0.9; font-size: 0.9rem; }
+.stat-card h4 { font-weight: 700; margin-top: 10px; }
+
+/* =======================
+FORM & TABLE
+======================= */
+.form-control { border-radius: 12px; padding: 10px; }
+.btn-primary { border-radius: 12px; font-weight: 600; }
+
+.table-responsive {
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+}
+
+.table-riwayat thead th {
+    background: #2563eb !important;
+    color: white;
+    text-align: center;
+    padding: 15px !important;
+}
+
+.table-riwayat td { vertical-align: middle; }
+
+/* =======================
+UTILITY - Hapus Spinner Secara Total
+======================= */
+
+/* Untuk Chrome, Safari, Edge, Opera */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+    -webkit-appearance: none !important;
+    margin: 0 !important;
+}
+
+/* Untuk Firefox */
+input[type=number] {
+    -moz-appearance: textfield !important;
+    appearance: textfield !important;
+}
